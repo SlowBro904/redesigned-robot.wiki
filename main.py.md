@@ -1,21 +1,28 @@
-from wdt import wdt
-from rtc import rtc, update_local_clock, update_RTC_from_NTP
-from battery import check_battery
-from cpu_temp import check_cpu_temp
-from attached_devices import attached_devices
+from config import get_config
+from i2c import I2C
+from rtc import RTC
+from wdt import WDT
+from battery import BATTERY
+from system import SYSTEM
 from scheduled_events import scheduled_events
-from error_handling import process_warnings
+from errors import process_warnings
 from cloud_communication import ping_cloud, send, get_data_updates, update_system
 
-check_battery()
-check_cpu_temp()
+config = CONFIG()
+i2c = I2C()
+rtc = RTC(i2c)
+battery = BATTERY()
+attached_devices = SYSTEM(i2c).attached_devices
+
+battery.check_charge()
+rtc.check_temp()
 ping_cloud()
-update_local_clock()
+rtc.rtc_to_system()
 # FIXME Set both the RTC and local clock with NTP
-update_RTC_from_NTP()
+rtc.ntp_to_rtc()
 update_system()
-send('battery_status', check_battery())
-send('cpu_temp', check_cpu_temp())
+send('battery_charge', battery.charge)
+send('rtc_temp', rtc.temp)
 send('attached_devices', attached_devices())
 get_data_updates()
 # FIXME if not my_scheduled_events: hard_error()
