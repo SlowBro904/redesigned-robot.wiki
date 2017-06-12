@@ -1,54 +1,73 @@
-from network import WLAN
-from machine import idle
-
-wlan = WLAN(mode=WLAN.STA)
-
-def get_wifi_config(wifi_config_file = '/flash/wifi.cfg'):
-    try: wifi_config_fileH = open(wifi_config_file)
-    except:
-        wifi_config_fileH = open(wifi_config_file)
-        write_bytes = wifi_config_fileH.write("SSID = ")
-        write_bytes = wifi_config_fileH.write("password = ")
-        write_bytes = wifi_config_fileH.write("WIFI_SECURITY_TYPE = ")
-        wifi_config_fileH.close()
-        wifi_config_fileH = open('/flash/wifi.cfg')
-
-    for row in wifi_config_fileH:
-        if row.startswith("SSID = "):               SSID = ' '.join(row.split()[2:])
-        if row.startswith("PASSWORD = "):           password = ' '.join(row.split()[2:])
-        if row.startswith("WIFI_SECURITY_TYPE = "): security_type = row.split()[2:]
-    wifi_config_fileH.close()
+class WIFI(object):
+  from network import WLAN
+  from machine import idle
+  from main import config
+  
+  def __init__(self, SSID = None, password = None, security_type = None):
+    """ Sets up a Wi-Fi connection """
+    if not SSID:
+      self.SSID = self.config['WIFI_SSID']
+      self.password = self.config['WIFI_PASSWORD']
+      self.security_type = self.config['WIFI_SECURITY_TYPE']
     
-    return (SSID, password, security_type)
+    # TODO Do I need this?
+    #try: wlan.disconnect()
+    #except: pass
     
-def get_security_type_str(WIFI_SECURITY_TYPE):
-    # Convert integer constant to string
-    if      WIFI_SECURITY_TYPE == WLAN.WPA2:    security_type == 'WPA2'
-    elif    WIFI_SECURITY_TYPE == WLAN.WPA:     security_type == 'WPA'
-    elif    WIFI_SECURITY_TYPE == WLAN.WEP:     security_type == 'WEP'
-    else:   security_type = 'None'
+    self.wlan = self.WLAN(mode=WLAN.STA)
+    self.connect()
+  
+  
+  def security_type2str(self, security_type):
+    """ Convert integer constant to human readable string """
+    result = 'None'
+    if    security_type == self.WLAN.WPA2:  result == 'WPA2'
+    elif  security_type == self.WLAN.WPA:   result == 'WPA'
+    elif  security_type == self.WLAN.WEP:   result == 'WEP'
     
-    return security_type
-
-def get_security_type_int(security_type):
-    # Convert to integer constants
-    if      security_type == 'WPA2':            WIFI_SECURITY_TYPE = WLAN.WPA2
-    elif    security_type == 'WPA':             WIFI_SECURITY_TYPE = WLAN.WPA
-    elif    security_type == 'WEP':             WIFI_SECURITY_TYPE = WLAN.WEP
-    else:   WIFI_SECURITY_TYPE = 0 # I don't know the constant name for None; it's not in the docs    
+    return result
+  
+  
+  def security_type2int(self, security_type):
+    """ Convert human readable string to integer constant """
+    result = 0 # FIXME I don't know the constant name for None; it's not in the docs
+    if    security_type == 'WPA2':  result = self.WLAN.WPA2
+    elif  security_type == 'WPA':   result = self.WLAN.WPA
+    elif  security_type == 'WEP':   result = self.WLAN.WEP
     
-    return WIFI_SECURITY_TYPE
+    return result
+  
+  
+  def connect(self):
+    # Convert to integer constant
+    security_type_int = self.security_type2int(self.security_type)
     
-def connect(SSID = None, password = None, security_type = None):
-    if not SSID: SSID, password, security_type = get_wifi_config()
-    try: wlan.disconnect()
+    try: self.wlan.connect(self.SSID, auth=(security_type_int), self.password), timeout=10000)
     except: pass
     
-    if SSID:
-        wlan.connect(SSID, auth=(get_security_type_int(security_type), password), timeout=30000)
-        while not wlan.isconnected(): idle() # Save power while waiting
-        wlan.init(power_save=True)
+    idle() while not self.wlan.isconnected() # Save power while waiting
     
-    return wlan.isconnected()
-
-def ifconfig(): return wlan.ifconfig()
+    self.wlan.init(power_save=True)
+    
+    return self.wlan.isconnected()
+  
+  
+  def disconnect(self):
+    return self.wlan.disconnect()
+  
+  
+  def ifconfig(self, ip = '', subnet_mask = '', gateway = '', DNS_server = ''):
+    """ Sets or returns the IP configuration in a tuple. (ip, subnet_mask, gateway, DNS_server) """
+    if ip and subnet_mask: # We don't always need gateway and DNS server.
+      # TODO Do we even need subnet?
+      try: self.wlan.ifconfig(config=(ip, subnet_mask, gateway, DNS_server))
+      except: pass
+    
+    try: return self.wlan.ifconfig()
+    except: return ('','','','') # TODO Is this redundant
+  
+  
+  @property
+  def ip(self):
+    # FIXME Integrate into webadmin.py
+    self.ip = self.ifconfig()[0]
