@@ -1,10 +1,11 @@
+from main import config
 from machine import Pin, deepsleep
 from time import sleep
-from boot import wdt
+from wdt import wdt
 
-error_LED = Pin('PXX', mode = Pin.OUT)
-warning_LED = Pin('PXX', mode = Pin.OUT)
-good_LED = Pin('PXX', mode = Pin.OUT)
+good_LED = Pin(config['GOOD_LED_PIN'], mode = Pin.OUT)
+warning_LED = Pin(config['WARNING_LED_PIN'], mode = Pin.OUT)
+error_LED = Pin(config['ERROR_LED_PIN'], mode = Pin.OUT)
 warnings = set()
 
 def hard_error():
@@ -14,6 +15,10 @@ def hard_error():
   wdt.feeder().stop()
   wdt.stop()
   deepsleep()
+
+def warning(warning)
+  warning_LED_on()
+  warnings.add(warning)
 
 def warning_LED_on():
   if warning_LED: return True
